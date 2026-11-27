@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#000000" />
+  <title>Camera — iOS Web Edition</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & RESET (Authentic iOS Dark Camera System)
+       ========================================================================== */
+    :root {
+      --bg-black: #000000;
+      --ios-yellow: #FFD60A;
+      --ios-red: #FF3B30;
+      --ios-green: #30D158;
+      --glass-dark: rgba(24, 24, 26, 0.68);
+      --glass-light: rgba(255, 255, 255, 0.14);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --text-primary: #FFFFFF;
+      --text-secondary: rgba(255, 255, 255, 0.65);
+      --font-ios: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --safe-top: env(safe-area-inset-top, 12px);
+      --safe-bottom: env(safe-area-inset-bottom, 16px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-black);
+      color: var(--text-primary);
+      font-family: var(--font-ios);
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    /* ==========================================================================
+       2. MAIN APP SHELL & RESPONSIVE VIEWPORT
+       ========================================================================== */
+    .camera-shell {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      max-width: 540px;
+      margin: 0 auto;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    @media (min-width: 600px) {
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at center, #161618 0%, #000000 100%);
+      }
+      .camera-shell {
+        height: min(94dvh, 880px);
+        border-radius: 42px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.9), 0 0 0 8px #0c0c0e;
+      }
+    }
+
+    /* ==========================================================================
+       3. TOP CONTROL BAR & EXPANDABLE CHIPS
+       ========================================================================== */
+    .top-bar {
+      position: relative;
+      z-index: 30;
+      padding: calc(var(--safe-top) + 8px) 16px 10px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.45) 75%, transparent 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 36px;
+    }
+
+    .icon-pill-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--glass-light);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.16s ease, background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .icon-pill-btn:active {
+      transform: scale(0.9);
+    }
+
+    .icon-pill-btn.active {
+      background: rgba(255, 214, 10, 0.22);
+      color: var(--ios-yellow);
+      border-color: rgba(255, 214, 10, 0.45);
+    }
+
+    .icon-pill-btn svg {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .badge-chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--glass-light);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--text-primary);
+      border: 1px solid rgba(255,255,255,0.1);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .badge-chip.active {
+      background: var(--ios-yellow);
+      color: #000;
+      border-color: var(--ios-yellow);
+    }
+
+    .rec-timer-pill {
+      display: none;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 13px;
+      border-radius: 999px;
+      background: var(--ios-red);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      box-shadow: 0 4px 16px rgba(255, 59, 48, 0.45);
+    }
+
+    .rec-timer-pill.visible {
+      display: inline-flex;
+    }
+
+    .rec-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #fff;
+      animation: pulseRec 1s infinite ease-in-out;
+    }
+
+    @keyframes pulseRec {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+
+    /* Secondary Drawer Strip (Aspect Ratio, Timer, Grid, Studio Scene, GitHub Guide) */
+    .secondary-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      overflow: hidden;
+      max-height: 0;
+      opacity: 0;
+      transition: max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+
+    .secondary-strip.open {
+      max-height: 84px;
+      opacity: 1;
+      padding-top: 2px;
+    }
+
+    .mini-pill {
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--glass-dark);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      color: var(--text-primary);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+    }
+
+    .mini-pill.active {
+      color: var(--ios-yellow);
+      border-color: rgba(255, 214, 10, 0.5);
+      background: rgba(255, 214, 10, 0.14);
+    }
+
+    /* ==========================================================================
+       4. VIEWFINDER STAGE & ASPECT RATIO MASKING
+       ========================================================================== */
+    .viewfinder-stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #000;
+    }
+
+    .viewfinder-frame {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-height: 100%;
+      overflow: hidden;
+      background: #08080a;
+      transition: aspect-ratio 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.32s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .viewfinder-frame.ratio-4-3 {
+      aspect-ratio: 3 / 4;
+      height: auto;
+      max-height: 100%;
+      border-radius: 14px;
+    }
+
+    .viewfinder-frame.ratio-1-1 {
+      aspect-ratio: 1 / 1;
+      height: auto;
+      max-height: 100%;
+      border-radius: 14px;
+    }
+
+    .viewfinder-frame.ratio-16-9 {
+      width: 100%;
+      height: 100%;
+      border-radius: 0px;
+    }
+
+    #liveVideo, #studioCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform-origin: center center;
+      transition: transform 0.18s ease-out, filter 0.22s ease;
+    }
+
+    #studioCanvas {
+      display: none;
+    }
+
+    /* Portrait Mode Depth-of-Field Vignette Blur Overlay */
+    .portrait-bokeh-mask {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      mask-image: radial-gradient(circle at 50% 46%, transparent 28%, black 72%);
+      -webkit-mask-image: radial-gradient(circle at 50% 46%, transparent 28%, black 72%);
+    }
+
+    .portrait-bokeh-mask.active {
+      opacity: 1;
+    }
+
+    /* Portrait f-stop Pill */
+    .fstop-pill {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 18;
+      background: var(--glass-dark);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ios-yellow);
+    }
+
+    .fstop-pill.visible {
+      display: flex;
+    }
+
+    .fstop-pill input[type="range"] {
+      width: 90px;
+      accent-color: var(--ios-yellow);
+      height: 4px;
+      cursor: pointer;
+    }
+
+    /* Panorama Guide Bar */
+    .pano-guide {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 76px;
+      background: rgba(0, 0, 0, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 10px;
+      display: none;
+      align-items: center;
+      padding: 0 14px;
+      pointer-events: none;
+      z-index: 16;
+    }
+
+    .pano-guide.visible {
+      display: flex;
+    }
+
+    .pano-line {
+      width: 100%;
+      height: 2px;
+      background: var(--ios-yellow);
+      position: relative;
+      box-shadow: 0 0 8px rgba(255, 214, 10, 0.6);
+    }
+
+    .pano-arrow {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--ios-yellow);
+      color: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      transition: left 0.1s linear;
+    }
+
+    /* Rule of Thirds Grid */
+    .grid-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      z-index: 12;
+    }
+
+    .grid-overlay.visible {
+      display: block;
+    }
+
+    .grid-line-v1, .grid-line-v2 {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.28);
+      box-shadow: 0 0 1px rgba(0,0,0,0.4);
+    }
+    .grid-line-v1 { left: 33.333%; }
+    .grid-line-v2 { left: 66.666%; }
+
+    .grid-line-h1, .grid-line-h2 {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.28);
+      box-shadow: 0 0 1px rgba(0,0,0,0.4);
+    }
+    .grid-line-h1 { top: 33.333%; }
+    .grid-line-h2 { top: 66.666%; }
+
+    /* Horizon Level Indicator */
+    .horizon-indicator {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 130px;
+      height: 20px;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 13;
+      opacity: 0.75;
+    }
+
+    .horizon-wing {
+      width: 26px;
+      height: 1.5px;
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    .horizon-bar {
+      width: 56px;
+      height: 1.5px;
+      background: var(--ios-yellow);
+      transition: transform 0.12s ease-out, background-color 0.2s ease;
+    }
+
+    /* Tap-to-Focus Reticle & Exposure Slider */
+    .focus-reticle-wrap {
+      position: absolute;
+      width: 76px;
+      height: 76px;
+      pointer-events: none;
+      z-index: 20;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(1.35);
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .focus-reticle-wrap.active {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+      pointer-events: auto;
+    }
+
+    .focus-box {
+      width: 76px;
+      height: 76px;
+      border: 1.5px solid var(--ios-yellow);
+      position: relative;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Authentic iOS Midpoint Ticks inside Focus Box */
+    .focus-box::before, .focus-box::after {
+      content: "";
+      position: absolute;
+      background: var(--ios-yellow);
+    }
+    .focus-box::before {
+      top: 0; bottom: 0; left: 50%; width: 1px;
+      mask-image: linear-gradient(to bottom, black 5px, transparent 5px, transparent calc(100% - 5px), black calc(100% - 5px));
+      -webkit-mask-image: linear-gradient(to bottom, black 5px, transparent 5px, transparent calc(100% - 5px), black calc(100% - 5px));
+    }
+    .focus-box::after {
+      left: 0; right: 0; top: 50%; height: 1px;
+      mask-image: linear-gradient(to right, black 5px, transparent 5px, transparent calc(100% - 5px), black calc(100% - 5px));
+      -webkit-mask-image: linear-gradient(to right, black 5px, transparent 5px, transparent calc(100% - 5px), black calc(100% - 5px));
+    }
+
+    .ev-slider-track {
+      position: absolute;
+      right: -28px;
+      top: -18px;
+      height: 112px;
+      width: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: ns-resize;
+      touch-action: none;
+    }
+
+    .ev-line {
+      width: 1.5px;
+      height: 100%;
+      background: rgba(255, 214, 10, 0.45);
+      position: relative;
+    }
+
+    .ev-sun-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.55);
+      color: var(--ios-yellow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+    }
+
+    /* Countdown Overlay */
+    .countdown-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.25);
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    .countdown-overlay.visible {
+      display: flex;
+    }
+
+    .countdown-number {
+      font-size: 96px;
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 6px 28px rgba(0,0,0,0.65);
+      animation: popCount 0.9s ease infinite;
+    }
+
+    @keyframes popCount {
+      0% { transform: scale(1.25); opacity: 0; }
+      25% { transform: scale(1); opacity: 1; }
+      90% { transform: scale(0.95); opacity: 1; }
+      100% { transform: scale(0.85); opacity: 0; }
+    }
+
+    /* Shutter Black Blink & Screen Flash Overlay */
+    .shutter-blink {
+      position: absolute;
+      inset: 0;
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 28;
+      transition: opacity 0.1s ease;
+    }
+
+    .screen-flash {
+      position: fixed;
+      inset: 0;
+      background: #FFF9E6;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 999;
+      transition: opacity 0.18s ease-out;
+    }
+
+    /* Studio Mode Subtle Pill */
+    .studio-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 17;
+      background: rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 214, 10, 0.35);
+      color: var(--ios-yellow);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      display: none;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .studio-badge.visible {
+      display: inline-flex;
+    }
+
+    /* Zoom Pills Bar inside Bottom of Viewfinder */
+    .zoom-bar {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 19;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 6px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.46);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .zoom-pill {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .zoom-pill.active {
+      width: 38px;
+      height: 38px;
+      background: rgba(24, 24, 26, 0.85);
+      color: var(--ios-yellow);
+      border: 1px solid rgba(255, 214, 10, 0.45);
+      font-size: 12px;
+    }
+
+    /* ==========================================================================
+       5. FILTER CAROUSEL DRAWER
+       ========================================================================== */
+    .filter-drawer {
+      background: rgba(12, 12, 14, 0.92);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1), padding 0.28s ease;
+      z-index: 26;
+    }
+
+    .filter-drawer.open {
+      max-height: 108px;
+      padding: 10px 0 8px;
+    }
+
+    .filter-scroll {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 0 16px;
+      scrollbar-width: none;
+    }
+
+    .filter-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .filter-item {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .filter-swatch {
+      width: 52px;
+      height: 52px;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      overflow: hidden;
+      background: linear-gradient(135deg, #ff7e5f, #feb47b, #6a82fb);
+      position: relative;
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .filter-swatch::after {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff7d6, #ff9a44 60%, #2c3e50);
+    }
+
+    .filter-item.active .filter-swatch {
+      border-color: var(--ios-yellow);
+      transform: scale(1.04);
+    }
+
+    .filter-name {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: 0.01em;
+    }
+
+    .filter-item.active .filter-name {
+      color: var(--ios-yellow);
+    }
+
+    /* ==========================================================================
+       6. BOTTOM CONTROL DECK (MODE DIAL & SHUTTER ROW)
+       ========================================================================== */
+    .bottom-deck {
+      position: relative;
+      z-index: 30;
+      background: linear-gradient(to top, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.85) 85%, rgba(0,0,0,0.6) 100%);
+      padding: 8px 18px calc(var(--safe-bottom) + 12px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Mode Selector Carousel */
+    .mode-carousel {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 4px 12px;
+    }
+
+    .mode-carousel::-webkit-scrollbar {
+      display: none;
+    }
+
+    .mode-btn {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-family: var(--font-ios);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      padding: 4px 6px;
+      white-space: nowrap;
+      
